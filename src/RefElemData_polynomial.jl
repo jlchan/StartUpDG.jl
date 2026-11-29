@@ -534,7 +534,8 @@ function RefElemData(elem::Tri, ::Polynomial{<:TensorProductCollapsedGauss}, N; 
     V = vandermonde(elem, N, rq, sq)
 
     # Replace the `data` field in Polynomial with the specialized operators.
-    return @set rd.approximation_type = Polynomial(TensorProductCollapsedGauss(Qr, Qs, R, V))
+    return @set rd.approximation_type = Polynomial(TensorProductCollapsedGauss(Qr, Qs, R,
+                                                                               V))
 end
 
 function RefElemData(elem::Union{Wedge},

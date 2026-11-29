@@ -270,7 +270,9 @@ struct TensorProductCollapsedGauss{QrType, QsType, RType, VType}
 end
 
 # Allow construction without building the operators first
-TensorProductCollapsedGauss() = TensorProductCollapsedGauss(nothing, nothing, nothing, nothing)
+function TensorProductCollapsedGauss()
+    TensorProductCollapsedGauss(nothing, nothing, nothing, nothing)
+end
 
 # ========= SBP approximation types ============
 
@@ -376,7 +378,9 @@ _short_typeof(approx_type::Polynomial{<:MultidimensionalQuadrature}) = "Polynomi
 function _short_typeof(approx_type::Polynomial{<:TensorProductGaussCollocation})
     "Polynomial{Gauss}"
 end
-_short_typeof(::Polynomial{<:TensorProductCollapsedGauss}) = "Polynomial{TensorProductCollapsedGauss}"
+function _short_typeof(::Polynomial{<:TensorProductCollapsedGauss})
+    "Polynomial{TensorProductCollapsedGauss}"
+end
 
 function _short_typeof(approx_type::Polynomial{<:TensorProductQuadrature})
     "Polynomial{TensorProductQuadrature}"
