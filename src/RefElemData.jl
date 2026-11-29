@@ -254,17 +254,19 @@ const Gauss = TensorProductGaussCollocation
 
 Polynomial approximation on triangles with tensor-product Legendre-Gauss quadrature in
 collapsed coordinates, using sparse SBP operators following the construction of
-[Montoya and Zingg (2024)](https://doi.org/10.1137/23M1573963).
+[Montoya and Zingg (2024)](https://doi.org/10.1137/23M1573963). The operators in `rd.approximation_type.data` act as follows:
 
-The `rd.approximation_type.data` field stores the weighted volume derivatives `Qr` and
-`Qs`, the volume-to-face extrapolation `R`, and the modal Vandermonde `V` at the volume
-quadrature nodes.
+- `Qr` and `Qs` map function values at the volume quadrature nodes `(rd.rq, rd.sq)` to
+  approximate `r` and `s` partial derivatives, respectively, at the same nodes, weighted
+  by `rd.wq`.
+- `R` maps values at `(rd.rq, rd.sq)` to values at `(rd.rf, rd.sf)`.
+- `V` maps modal expansion coefficients to values at `(rd.rq, rd.sq)`.
 """
-struct TensorProductCollapsedGauss{SparseMatrixType, VandermondeType}
-    Qr::SparseMatrixType
-    Qs::SparseMatrixType
-    R::SparseMatrixType
-    V::VandermondeType
+struct TensorProductCollapsedGauss{QrType, QsType, RType, VType}
+    Qr::QrType
+    Qs::QsType
+    R::RType
+    V::VType
 end
 
 # Allow construction without building the operators first
