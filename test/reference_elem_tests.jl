@@ -370,8 +370,7 @@ end
     end
 end
 
-@testset "Tensor-product Legendre-Gauss SBP operators on the triangle" begin
-    N = 3
+@testset "Tensor-product Legendre-Gauss SBP operators on the triangle (N = $N)" for N in 1:4
     rd = RefElemData(Tri(), Polynomial(TensorProductCollapsedGauss()), N)
     (; Qr, Qs, R, V) = rd.approximation_type.data
 
@@ -388,6 +387,14 @@ end
     Vrq, Vsq = grad_vandermonde(rd.element_type, N, rd.rstq...)
     Wq = Diagonal(rd.wq)
     @test Qr * V ≈ Wq * Vrq && Qs * V ≈ Wq * Vsq
+
+    # Reproduce a degree N polynomial on the faces and its derivatives in the volume
+    p(r, s) = 1 + r + (r - 2s)^N
+    pq = p.(rd.rq, rd.sq)
+    @test R * pq ≈ p.(rd.rf, rd.sf)
+    dp = @. N * (rd.rq - 2 * rd.sq)^(N - 1)
+    @test Qr * pq ≈ rd.wq .* (1 .+ dp)
+    @test Qs * pq ≈ rd.wq .* (-2 .* dp)
 
     # Check the SBP property of the volume operators
     br = rd.wf .* rd.nrJ
