@@ -502,9 +502,8 @@ function RefElemData(elem::Tri, ::Polynomial{<:TensorProductCollapsedGauss}, N; 
 
     # Map the product grid to the triangle with the second coordinate varying fastest.
     a, b = vec.(meshgrid(z, z))
+    rq, sq = NodesAndModes.abtors(elem, a, b)
     jacobian = @. (1 - z) / 2
-    rq = @. (1 + a) * (1 - b) / 2 - 1
-    sq = b
     wq = kron(w, jacobian .* w)
 
     # Create a standard RefElemData object with the computed quadrature rules.
