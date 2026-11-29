@@ -372,10 +372,10 @@ end
 
 @testset "Tensor-product Legendre-Gauss SBP operators on the triangle" begin
     N = 3
-    rd = RefElemData(Tri(), Polynomial(CollapsedGaussSBP()), N)
+    rd = RefElemData(Tri(), Polynomial(TensorProductCollapsedGauss()), N)
     (; Qr, Qs, R, V) = rd.approximation_type.data
 
-    @test StartUpDG._short_typeof(rd.approximation_type) == "Polynomial{CollapsedGaussSBP}"
+    @test StartUpDG._short_typeof(rd.approximation_type) == "Polynomial{TensorProductCollapsedGauss}"
 
     # Check that the quadrature rules have the expected number of points
     @test length(rd.wq) == (N + 1)^2

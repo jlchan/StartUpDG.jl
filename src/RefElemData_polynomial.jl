@@ -496,7 +496,7 @@ function RefElemData(elem::Union{Tri, Tet, Pyr},
     return rd
 end
 
-function RefElemData(elem::Tri, ::Polynomial{<:CollapsedGaussSBP}, N; Nplot = 10)
+function RefElemData(elem::Tri, ::Polynomial{<:TensorProductCollapsedGauss}, N; Nplot = 10)
     z, w = gauss_quad(0, 0, N)
     n = length(z)
 
@@ -535,7 +535,7 @@ function RefElemData(elem::Tri, ::Polynomial{<:CollapsedGaussSBP}, N; Nplot = 10
     V = vandermonde(elem, N, rq, sq)
 
     # Replace the `data` field in Polynomial with the specialized operators.
-    return @set rd.approximation_type = Polynomial(CollapsedGaussSBP(Qr, Qs, R, V))
+    return @set rd.approximation_type = Polynomial(TensorProductCollapsedGauss(Qr, Qs, R, V))
 end
 
 function RefElemData(elem::Union{Wedge},

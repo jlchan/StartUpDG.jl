@@ -250,7 +250,7 @@ struct TensorProductGaussCollocation end
 const Gauss = TensorProductGaussCollocation
 
 """
-    CollapsedGaussSBP
+    TensorProductCollapsedGauss
 
 Polynomial approximation on triangles with tensor-product Legendre-Gauss quadrature in
 collapsed coordinates, using sparse SBP operators following the construction of
@@ -260,7 +260,7 @@ The `rd.approximation_type.data` field stores the weighted volume derivatives `Q
 `Qs`, the volume-to-face extrapolation `R`, and the modal Vandermonde `V` at the volume
 quadrature nodes.
 """
-struct CollapsedGaussSBP{SparseMatrixType, VandermondeType}
+struct TensorProductCollapsedGauss{SparseMatrixType, VandermondeType}
     Qr::SparseMatrixType
     Qs::SparseMatrixType
     R::SparseMatrixType
@@ -268,7 +268,7 @@ struct CollapsedGaussSBP{SparseMatrixType, VandermondeType}
 end
 
 # Allow construction without building the operators first
-CollapsedGaussSBP() = CollapsedGaussSBP(nothing, nothing, nothing, nothing)
+TensorProductCollapsedGauss() = TensorProductCollapsedGauss(nothing, nothing, nothing, nothing)
 
 # ========= SBP approximation types ============
 
@@ -374,7 +374,7 @@ _short_typeof(approx_type::Polynomial{<:MultidimensionalQuadrature}) = "Polynomi
 function _short_typeof(approx_type::Polynomial{<:TensorProductGaussCollocation})
     "Polynomial{Gauss}"
 end
-_short_typeof(::Polynomial{<:CollapsedGaussSBP}) = "Polynomial{CollapsedGaussSBP}"
+_short_typeof(::Polynomial{<:TensorProductCollapsedGauss}) = "Polynomial{TensorProductCollapsedGauss}"
 
 function _short_typeof(approx_type::Polynomial{<:TensorProductQuadrature})
     "Polynomial{TensorProductQuadrature}"

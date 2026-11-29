@@ -236,7 +236,7 @@ function hybridized_SBP_operators(rd)
 end
 
 function hybridized_SBP_operators(rd::RefElemData{2, Tri,
-                                                  <:Polynomial{<:CollapsedGaussSBP}})
+                                                  <:Polynomial{<:TensorProductCollapsedGauss}})
     (; Qr, Qs, R) = rd.approximation_type.data
     return hybridized_SBP_operators(rd, (Qr, Qs), R)
 end
