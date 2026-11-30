@@ -2,6 +2,12 @@
 
 StartUpDG.jl follows the interpretation of [semantic versioning (semver)](https://julialang.github.io/Pkg.jl/dev/compatibility/#Version-specifier-format-1) used in the Julia ecosystem. Recent changes will be documented in this file for human readability.
 
+## Unreleased
+
+#### Added
+
+* `RefElemData(Tri(), Polynomial(TensorProductCollapsedGauss()), N)` constructs a polynomial approximation on the reference triangle with tensor-product Legendre-Gauss quadrature in collapsed coordinates, following the operator construction proposed by [Montoya and Zingg (2024)](https://doi.org/10.1137/23M1573963). For this approximation, `hybridized_SBP_operators(rd)` returns sparse hybridized derivative matrices ([#235](https://github.com/jlchan/StartUpDG.jl/pull/235)), allowing for the number of two-point flux evaluations to be reduced for entropy-stable schemes on triangles.
+
 ## Changes when updating to v1.5.1
 
 #### Fixed
