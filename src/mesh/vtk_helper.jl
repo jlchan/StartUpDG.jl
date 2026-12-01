@@ -16,13 +16,23 @@ function n_verts_between(n, from, to)
 end
 
 """
-    sort_by_axis(corner_verts)
-Given the points 'corner_verts' sort them in a lexicographical order and return
-the permutated points. 
+    triangle_interior_ij_order(corner_verts, order)
+
+Compute the coordinates of the interior nodes of a triangle of order `order` defined by the
+three vertices given as columns of `corner_verts`. The nodes are ordered along the edge from
+the first to the second vertex (fastest index `i`) and then along the edge from the first to the
+third vertex (index `j`). This is the order which VTK uses for the interior nodes of the
+triangular faces and the volume of a `VTK_LAGRANGE_WEDGE`. In contrast to sorting the nodes
+by their coordinates, this is not affected by round-off errors.
 """
-function sort_by_axis(corner_verts)
-    permutation = sortperm([corner_verts[:, i] for i in 1:size(corner_verts, 2)])
-    return corner_verts[:, permutation]
+function triangle_interior_ij_order(corner_verts, order)
+    e_i = (corner_verts[:, 2] - corner_verts[:, 1]) ./ order
+    e_j = (corner_verts[:, 3] - corner_verts[:, 1]) ./ order
+    coords = Matrix{Float64}(undef, size(corner_verts, 1), 0)
+    for j in 1:(order - 2), i in 1:(order - 1 - j)
+        coords = hcat(coords, corner_verts[:, 1] + i * e_i + j * e_j)
+    end
+    return coords
 end
 
 """
@@ -201,11 +211,13 @@ function hex_vtk_order(corner_verts, order, dim, skip = false)
     end
 
     # Volume.
+    # The interior nodes are ordered along the edges from the first to the second
+    # vertex (fastest), from the first to the fourth vertex, and from the first to the fifth
+    # vertex (slowest), which is the order of the interior nodes returned by `quad_vtk_order`
+    # for the bottom face, shifted along the vertical edges.
     e_z = (corner_verts[:, 5] - corner_verts[:, 1]) ./ order
-    interior_quad_verts = [corner_verts[:, 1] corner_verts[:, 2] corner_verts[:, 3] corner_verts[:,
-                                                                                                 4]]
+    interior_quad_verts = corner_verts[:, 1:4]
     face_coords = quad_vtk_order(interior_quad_verts, order, 3, true)
-    face_coords = sort_by_axis(face_coords)
     for i in range(1, num_nodes_on_edge)
         tmp_vec = Vector{Float64}(undef, dim)
         face_coords = face_coords .+ e_z
@@ -348,8 +360,7 @@ function wedge_vtk_order(corner_verts, order, dim)
         for j in indices
             tri_nodes = hcat(tri_nodes, corner_verts[:, j])
         end
-        face_coords = triangle_vtk_order(tri_nodes, order, 3, true)
-        face_coords = sort_by_axis(face_coords)
+        face_coords = triangle_interior_ij_order(tri_nodes, order)
         if length(face_coords) > 0
             for i in range(1, size(face_coords, 2))
                 for j in 1:dim
@@ -378,9 +389,8 @@ function wedge_vtk_order(corner_verts, order, dim)
     end
     #volume
     e_z = (corner_verts[:, 4] - corner_verts[:, 1]) ./ order
-    interior_tri_verts = [corner_verts[:, 1] corner_verts[:, 2] corner_verts[:, 3]]
-    face_coords = triangle_vtk_order(interior_tri_verts, order, 3, true)
-    face_coords = sort_by_axis(face_coords)
+    interior_tri_verts = corner_verts[:, 1:3]
+    face_coords = triangle_interior_ij_order(interior_tri_verts, order)
     for i in range(1, num_nodes_on_edge)
         tmp_vec = Vector{Float64}(undef, dim)
         face_coords = face_coords .+ e_z
@@ -429,7 +439,11 @@ order defined by vtk.
 """
 function vtk_order(::Hex, order)
     hex_sud_vertices = permutedims(hcat(nodes(Hex(), 1)...))
-    perm = SVector(1, 2, 4, 3, 5, 6, 8, 7)
+    # The vertices of `nodes(Hex(), 1)` are ordered such that `s` varies fastest, followed by
+    # `r` and `t`. VTK expects the vertices (r, s) = (-1, -1), (1, -1), (1, 1), (-1, 1) of the
+    # bottom face (counterclockwise when viewed from the top face), followed by the
+    # corresponding vertices of the top face. Otherwise, the VTK cells are inverted.
+    perm = SVector(1, 3, 4, 2, 5, 7, 8, 6)
     hex_vtk_vertices = hex_sud_vertices[:, perm]
     return hex_vtk_order(hex_vtk_vertices, order, 3)
 end
@@ -441,9 +455,12 @@ Construct all node-points of a VTK_LAGRANGE_WEDGE of order `order`. The corner-n
 given by the reference-wedge used by StartUpDG
 """
 function vtk_order(::Wedge, order)
-    wedge_sud_vertices = permutedims(hcat(nodes(Wedge(), 1)...))
-    perm = SVector(1, 3, 2, 4, 6, 5)
-    wedge_vtk_vertices = wedge_sud_vertices[:, perm]
+    # The vertices of `nodes(Wedge(), 1)` already match the vertex order of a
+    # `VTK_LAGRANGE_WEDGE`, i.e., the bottom triangle (r, s) = (-1, -1), (1, -1), (-1, 1)
+    # (counterclockwise when viewed from the top face), followed by the top triangle.
+    # Note that this differs from the linear `VTK_WEDGE`, whose bottom triangle is oriented
+    # clockwise when viewed from the top face.
+    wedge_vtk_vertices = permutedims(hcat(nodes(Wedge(), 1)...))
     return wedge_vtk_order(wedge_vtk_vertices, order, 3)
 end
 

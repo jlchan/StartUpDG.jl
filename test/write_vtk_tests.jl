@@ -4,11 +4,13 @@
     deg_one_order(::Tri) = permutedims(hcat(nodes(Tri(), 1)...))
     deg_zero_order(::Tri) = [-1.0; -1.0]
     deg_one_order(::Quad) = [-1.0 1.0 1.0 -1.0; -1.0 -1.0 1.0 1.0]
-    deg_one_order(::Hex) = [-1.0 -1.0 1.0 1.0 -1.0 -1.0 1.0 1.0;
-                            -1.0 1.0 1.0 -1.0 -1.0 1.0 1.0 -1.0;
+    # The vertices of 3D elements are ordered such that the VTK cells have a positive volume,
+    # i.e., the bottom face is oriented counterclockwise when viewed from the top face.
+    deg_one_order(::Hex) = [-1.0 1.0 1.0 -1.0 -1.0 1.0 1.0 -1.0;
+                            -1.0 -1.0 1.0 1.0 -1.0 -1.0 1.0 1.0;
                             -1.0 -1.0 -1.0 -1.0 1.0 1.0 1.0 1.0]
-    deg_one_order(::Wedge) = [-1.0 -1.0 1.0 -1.0 -1.0 1.0
-                              -1.0 1.0 -1.0 -1.0 1.0 -1.0
+    deg_one_order(::Wedge) = [-1.0 1.0 -1.0 -1.0 1.0 -1.0
+                              -1.0 -1.0 1.0 -1.0 -1.0 1.0
                               -1.0 -1.0 -1.0 1.0 1.0 1.0]
     deg_one_order(::Tet) = [-1.0 1.0 -1.0 -1.0;
                             -1.0 -1.0 1.0 -1.0;
@@ -83,6 +85,22 @@
             expected[:, i] = vertices * shape_functions
         end
         @test StartUpDG.vtk_order(Wedge(), 3) ≈ expected
+    end
+
+    # For degrees >= 6, the interior nodes of the triangular faces form more than one row
+    # in each direction. VTK orders them along the edge from the first to the second vertex
+    # (fastest) and then along the edge from the first to the third vertex, i.e., the bottom
+    # face has the VTK parametric coordinates (i, j, 0) / order for j = 1, ..., order - 2 and
+    # i = 1, ..., order - 1 - j. They follow the vertices and the nodes on the 9 edges.
+    @testset "VTK order of triangular face interior nodes of degree $order Wedge" for order in 6:8
+        vertices = deg_one_order(Wedge())
+        expected = reduce(hcat,
+                          [vertices[:, 1] + i / order * (vertices[:, 2] - vertices[:, 1]) +
+                           j / order * (vertices[:, 3] - vertices[:, 1])
+                           for j in 1:(order - 2) for i in 1:(order - 1 - j)])
+        offset = 6 + 9 * (order - 1)
+        nodes_vtk = StartUpDG.vtk_order(Wedge(), order)
+        @test nodes_vtk[:, offset .+ (1:size(expected, 2))] ≈ expected
     end
 
     @testset "TensorProduct VTKWriter" begin
