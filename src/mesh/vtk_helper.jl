@@ -337,7 +337,10 @@ function wedge_vtk_order(corner_verts, order, dim)
     end
     #faces
     tri_faces = SVector((1, 2, 3), (4, 5, 6))
-    quad_faces = SVector((1, 2, 5, 4), (2, 3, 6, 5), (1, 3, 6, 4))
+    # The interior nodes of a quadrilateral face are ordered along the face edges from the
+    # first to the second and from the first to the fourth vertex. VTK defines the third
+    # face as (2, 0, 3, 5) in its 0-based numbering, i.e., starting at the third vertex.
+    quad_faces = SVector((1, 2, 5, 4), (2, 3, 6, 5), (3, 1, 4, 6))
     #triangular faces
     for indices in tri_faces
         tri_nodes = Matrix{Float64}(undef, dim, 0)
