@@ -73,7 +73,8 @@
     @testset "VTK order of degree 3 Wedge" begin
         pcoords = [0 3 0 0 3 0 1 2 2 1 0 0 1 2 2 1 0 0 0 0 3 3 0 0 1 1 1 2 1 2 2 1 2 1 0 0 0 0 1 1;
                    0 0 3 0 0 3 0 0 1 2 2 1 0 0 1 2 2 1 0 0 0 0 3 3 1 1 0 0 0 0 1 2 1 2 2 1 2 1 1 1;
-                   0 0 0 3 3 3 0 0 0 0 0 0 3 3 3 3 3 3 1 2 1 2 1 2 0 3 1 1 2 2 1 1 2 2 1 1 2 2 1 2] / 3
+                   0 0 0 3 3 3 0 0 0 0 0 0 3 3 3 3 3 3 1 2 1 2 1 2 0 3 1 1 2 2 1 1 2 2 1 1 2 2 1 2] /
+                  3
         # map the VTK reference wedge to the vertices of the StartUpDG reference wedge
         # using the linear wedge shape functions
         vertices = deg_one_order(Wedge())
@@ -81,7 +82,7 @@
         for i in axes(pcoords, 2)
             r, s, t = pcoords[:, i]
             shape_functions = [(1 - r - s) * (1 - t), r * (1 - t), s * (1 - t),
-                               (1 - r - s) * t, r * t, s * t]
+                (1 - r - s) * t, r * t, s * t]
             expected[:, i] = vertices * shape_functions
         end
         @test StartUpDG.vtk_order(Wedge(), 3) ≈ expected
