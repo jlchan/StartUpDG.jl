@@ -22,9 +22,7 @@ Compute the coordinates of the interior nodes of a triangle of order `order` def
 three vertices given as columns of `corner_verts`. The nodes are ordered along the edge from
 the first to the second vertex (fastest index `i`) and then along the edge from the first to the
 third vertex (index `j`). This is the order which VTK uses for the interior nodes of the
-triangular faces and the volume of a `VTK_LAGRANGE_WEDGE`, see `triangleDOFOffset` and
-`vtkHigherOrderWedge::PointIndexFromIJK` in
-[vtkHigherOrderWedge.cxx](https://gitlab.kitware.com/vtk/vtk/-/blob/v9.3.0/Common/DataModel/vtkHigherOrderWedge.cxx#L683).
+triangular faces and the volume of a `VTK_LAGRANGE_WEDGE`.
 In contrast to sorting the nodes by their coordinates, this is not affected by round-off
 errors.
 """
@@ -149,9 +147,7 @@ to compute points of a `VTK_LAGRANGE_HEXHEDRON`
 
 Inspired by: https://github.com/ju-kreber/paraview-scripts/blob/master/node_ordering.py
 
-The node ordering is defined by `vtkHigherOrderHexahedron::PointIndexFromIJK` in
-[vtkHigherOrderHexahedron.cxx](https://gitlab.kitware.com/vtk/vtk/-/blob/v9.3.0/Common/DataModel/vtkHigherOrderHexahedron.cxx#L602),
-see also the [Kitware blog post on VTK Lagrange cells](https://www.kitware.com/modeling-arbitrary-order-lagrange-finite-elements-in-the-visualization-toolkit/).
+The node ordering shown e.g. in this [Kitware blog post on VTK Lagrange cells](https://www.kitware.com/modeling-arbitrary-order-lagrange-finite-elements-in-the-visualization-toolkit/).
 Note that the nodes on the vertical edges are ordered as in VTK versions before 9.1
 (see the comment on the edges below).
 
@@ -211,9 +207,7 @@ function hex_vtk_order(corner_verts, order, dim, skip = false)
     # The faces are ordered as the faces normal to the first, second, and third parametric
     # direction (at 0 before 1). The interior nodes of each face are ordered along the
     # lower parametric direction first, independent of the orientation of the face, e.g.,
-    # `s` fastest and then `t` on the faces normal to `r`. See the face DOFs in
-    # `vtkHigherOrderHexahedron::PointIndexFromIJK`:
-    # https://gitlab.kitware.com/vtk/vtk/-/blob/v9.3.0/Common/DataModel/vtkHigherOrderHexahedron.cxx#L602
+    # `s` fastest and then `t` on the faces normal to `r`.
     quad_faces = SVector(
                          # VTK ordering. See hexagon schematic above.
                          (1, 4, 8, 5), # left
@@ -381,9 +375,6 @@ function wedge_vtk_order(corner_verts, order, dim)
     # The interior nodes of a quadrilateral face are ordered along the face edges from the
     # first to the second and from the first to the fourth vertex. VTK defines the third
     # face as (2, 0, 3, 5) in its 0-based numbering, i.e., starting at the third vertex.
-    # See `vtkHigherOrderWedge21QuadFace` and `vtkHigherOrderWedge::PointIndexFromIJK` in
-    # https://gitlab.kitware.com/vtk/vtk/-/blob/v9.3.0/Common/DataModel/vtkHigherOrderWedge.cxx#L53
-    # https://gitlab.kitware.com/vtk/vtk/-/blob/v9.3.0/Common/DataModel/vtkHigherOrderWedge.cxx#L683
     quad_faces = SVector((1, 2, 5, 4), (2, 3, 6, 5), (3, 1, 4, 6))
     #triangular faces
     for indices in tri_faces
@@ -475,8 +466,6 @@ function vtk_order(::Hex, order)
     # `r` and `t`. VTK expects the vertices (r, s) = (-1, -1), (1, -1), (1, 1), (-1, 1) of the
     # bottom face (counterclockwise when viewed from the top face), followed by the
     # corresponding vertices of the top face. Otherwise, the VTK cells are inverted.
-    # See the vertex DOFs in `vtkHigherOrderHexahedron::PointIndexFromIJK`:
-    # https://gitlab.kitware.com/vtk/vtk/-/blob/v9.3.0/Common/DataModel/vtkHigherOrderHexahedron.cxx#L602
     #
     # Note: ParaView renders higher-order cells by splitting their faces into triangles,
     # with a resolution set by the "Nonlinear Subdivision Level" (default: 1), see
