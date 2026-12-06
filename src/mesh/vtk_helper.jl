@@ -178,8 +178,6 @@ function hex_vtk_order(corner_verts, order, dim, skip = false)
     # https://gitlab.kitware.com/vtk/vtk/-/blob/master/Documentation/release/9.1.md#data
     # When reading XML files with a file version below 2.1, VTK converts the old ordering
     # to the new one, see
-    # https://gitlab.kitware.com/vtk/vtk/-/blob/v9.3.0/IO/XML/vtkXMLUnstructuredGridReader.cxx#L295
-    # https://gitlab.kitware.com/vtk/vtk/-/blob/v9.3.0/Common/DataModel/vtkHigherOrderHexahedron.cxx#L660
     # https://gitlab.kitware.com/vtk/vtk/-/merge_requests/6678
     # WriteVTK.jl writes the file version 1.0 by default, such that the files written by
     # `MeshData_to_vtk` and by Trixi2Vtk.jl (which uses `vtk_order`) are read correctly
