@@ -1,3 +1,5 @@
+using SparseArrays: issparse
+
 # some code not tested to avoid redundancy from tests in NodesAndModes.
 @testset "Reference elements" begin
     tol = 5e2 * eps()
@@ -311,27 +313,66 @@ end
                   inverse_trace_constant_compare(rd)[line_grad][tri_grad]
         end
     end
+
+    @testset "SBP wedge: Fmask consistent with Vf" begin
+        @testset "Degree $tri_grad triangle" for tri_grad in [1, 2, 3]
+            @testset "Degree $line_grad line" for line_grad in [1, 2, 3]
+                line = RefElemData(Line(), SBP(), line_grad)
+                tri = RefElemData(Tri(), SBP(), tri_grad)
+                rd = RefElemData(Wedge(), TensorProductWedge(tri, line))
+
+                @test length(rd.Fmask) == length(rd.rf)
+                @test all(vec.(rd.rstf) .≈ (x -> getindex(x, rd.Fmask)).(rd.rst))
+                u = randn(rd.Np)
+                @test rd.Vf * u ≈ u[rd.Fmask]
+            end
+        end
+    end
 end
 
-# @testset "TensorProductQuadrature on Hex" begin
-#     N = 2
-#     rd = RefElemData(Hex(), TensorProductQuadrature(quad_nodes(Line(), N+1)), N)
-#     rd_ref = RefElemData(Hex(), N; quad_rule_vol=quad_nodes(Hex(), N+1), quad_rule_face=quad_nodes(Quad(), N+1))
+@testset "TensorProductQuadrature matches MultidimensionalQuadrature" begin
+    tol = 1e4 * eps()
+    quad_rules = (gauss_quad, gauss_lobatto_quad)
 
-#     @test typeof(rd) == typeof(RefElemData(Hex(), Polynomial(TensorProductQuadrature(quad_nodes(Line(), N+1))), N))
+    for elem in (Quad(), Hex()), N in (2, 3)
+        for quad_vol in quad_rules, quad_face in quad_rules
+            quad_rule_vol = quad_vol(0, 0, N)
+            quad_rule_face = quad_face(0, 0, N)
+            quad_rule_face_md = elem isa Quad ? quad_rule_face :
+                                StartUpDG.tensor_product_quadrature(face_type(elem),
+                                                                    quad_rule_face...)
 
-#     for prop in [:N, :element_type]        
-#         @test getproperty(rd, prop) == getproperty(rd_ref, prop)
-#     end
+            rd_tp = RefElemData(elem,
+                                Polynomial(TensorProductQuadrature(quad_rule_vol)), N;
+                                quad_rule_face = quad_rule_face_md)
+            rd_md = RefElemData(elem,
+                                Polynomial{MultidimensionalQuadrature}(), N;
+                                quad_rule_vol = StartUpDG.tensor_product_quadrature(elem,
+                                                                                    quad_rule_vol...),
+                                quad_rule_face = quad_rule_face_md)
 
-#     for prop in [:fv, :rst, :rstp, :rstq, :rstf, :nrstJ, :Drst]
-#         @test all(getproperty(rd, prop) .≈ getproperty(rd_ref, prop))
-#     end
+            @test rd_tp.M≈rd_md.M atol=tol
+            @test rd_tp.Pq≈rd_md.Pq atol=tol
+            @test rd_tp.LIFT≈rd_md.LIFT atol=tol
+        end
+    end
+end
 
-#     for prop in [:Fmask, :VDM, :V1, :wq, :Vq, :wf, :Vf, :Vp, :M, :Pq, :LIFT]
-#         @test norm(getproperty(rd, prop) - getproperty(rd_ref, prop)) < 1e4 * eps()
-#     end
-# end
+@testset "Plotting interpolation matrix Vp is consistent with plotting nodes rstp" begin
+    for elem in (Quad(), Hex()),
+        approx_type in (Polynomial(), Polynomial{Gauss}(),
+                        Polynomial{MultidimensionalQuadrature}(), SBP()),
+        N in 2:8,
+        Nplot in (N + 1):(2 * N)
+
+        # skip expensive high-degree Hex cases
+        (elem isa Hex && N > 4) && continue
+
+        rd = RefElemData(elem, approx_type, N; Nplot)
+        Vp = vandermonde(elem, N, rd.rstp...) / vandermonde(elem, N, rd.rst...)
+        @test rd.Vp ≈ Vp
+    end
+end
 
 @testset "Tensor product Gauss collocation" begin
     N = 3
@@ -343,6 +384,53 @@ end
         @test size(rd.Vq, 1) == size(rd.Vq, 2)
         @test length(rd.wq) == (N + 1)^ndims(element_type)
     end
+end
+
+@testset "Tensor-product Legendre-Gauss SBP operators on the triangle (N = $N)" for N in 1:4
+    rd = RefElemData(Tri(), Polynomial(TensorProductCollapsedGauss()), N)
+    (; Qr, Qs, R, V) = rd.approximation_type.data
+
+    @test StartUpDG._short_typeof(rd.approximation_type) ==
+          "Polynomial{TensorProductCollapsedGauss}"
+
+    # Check that the quadrature rules have the expected number of points
+    @test length(rd.wq) == (N + 1)^2
+    @test length(rd.wf) == 3 * (N + 1)
+
+    # Check polynomial exactness of facet interpolation
+    @test R * rd.Vq ≈ rd.Vf
+
+    # Check polynomial exactness of volume differentiation
+    Vrq, Vsq = grad_vandermonde(rd.element_type, N, rd.rstq...)
+    Wq = Diagonal(rd.wq)
+    @test Qr * V ≈ Wq * Vrq && Qs * V ≈ Wq * Vsq
+
+    # Reproduce a degree N polynomial on the faces and its derivatives in the volume
+    p(r, s) = 1 + r + (r - 2s)^N
+    pq = p.(rd.rq, rd.sq)
+    @test R * pq ≈ p.(rd.rf, rd.sf)
+    dp = @. N * (rd.rq - 2 * rd.sq)^(N - 1)
+    @test Qr * pq ≈ rd.wq .* (1 .+ dp)
+    @test Qs * pq ≈ rd.wq .* (-2 .* dp)
+
+    # Check the SBP property of the volume operators
+    br = rd.wf .* rd.nrJ
+    bs = rd.wf .* rd.nsJ
+    @test Qr + Qr' ≈ R' * Diagonal(br) * R && Qs + Qs' ≈ R' * Diagonal(bs) * R
+
+    # Check that the hybridized collapsed tensor-product operators are sparse and that
+    # they satisfy the appropriate SBP-like property (Chan, JCP 2018, Theorem 1).
+    (Qrh, Qsh), _, _, _ = hybridized_SBP_operators(rd)
+    volume_zeros = zeros(eltype(rd.wq), rd.Nq)
+    Brh = Diagonal([volume_zeros; br])
+    Bsh = Diagonal([volume_zeros; bs])
+    @test issparse(Qrh) && issparse(Qsh) && Qrh + Qrh' ≈ Brh && Qsh + Qsh' ≈ Bsh
+
+    # Check that the hybridized operators annihilate constants
+    constant = ones(eltype(rd.wq), rd.Nq + rd.Nfq)
+    tol = 5e2 * eps(eltype(rd.wq)) # since comparisons to zero default to exact equality
+    residuals = [Qrh * constant Qsh * constant]
+    @test residuals≈zero(residuals) atol=tol
 end
 
 @testset "RefElemData SBP keyword arguments" begin

@@ -2,6 +2,43 @@
 
 StartUpDG.jl follows the interpretation of [semantic versioning (semver)](https://julialang.github.io/Pkg.jl/dev/compatibility/#Version-specifier-format-1) used in the Julia ecosystem. Recent changes will be documented in this file for human readability.
 
+## Unreleased
+
+#### Added
+
+* `RefElemData(Tri(), Polynomial(TensorProductCollapsedGauss()), N)` constructs a polynomial approximation on the reference triangle with tensor-product Legendre-Gauss quadrature in collapsed coordinates, following the operator construction proposed by [Montoya and Zingg (2024)](https://doi.org/10.1137/23M1573963). For this approximation, `hybridized_SBP_operators(rd)` returns sparse hybridized derivative matrices ([#235](https://github.com/jlchan/StartUpDG.jl/pull/235)), allowing for the number of two-point flux evaluations to be reduced for entropy-stable schemes on triangles.
+
+## Changes when updating to v1.5.1
+
+#### Fixed
+
+* 1D `MeshData` and `make_periodic` now accept `is_periodic = (true,)`, consistent with 2D and 3D. Previously, only `is_periodic = true` worked in 1D, and passing a tuple resulted in a `MethodError`.
+
+## Changes when updating to v1.5.0
+
+#### Added
+
+* `TensorProductWedge` now supports all combinations of `Polynomial` and `SBP` triangles with `Polynomial`, `SBP`, or SummationByPartsOperators.jl lines. Previously, using an `SBP` triangle resulted in an error ([#217](https://github.com/jlchan/StartUpDG.jl/pull/217)).
+* Added a package extension for [SummationByParts.jl](https://github.com/OptimalDesignLab/SummationByParts.jl) and a new `SummationByPartsDiagE{FaceNodeType}` SBP type. When SummationByParts.jl is loaded, `RefElemData(Tri(), SBP(SummationByPartsDiagE{LobattoFaceNodes}()), N)` (or with `LegendreFaceNodes`) constructs diagonal-E SBP operators from cubature rules generated on demand, with an optional `quadrature_degree` keyword argument (defaults to `2N-1`) ([#231](https://github.com/jlchan/StartUpDG.jl/pull/231)).
+* Added support for SBP `RefElemData` on `Tet()` elements via `SummationByPartsDiagE{LobattoFaceNodes}`. `RefElemData(Tet(), SBP(), N)` now defaults to this type ([#231](https://github.com/jlchan/StartUpDG.jl/pull/231)).
+
+#### Changed
+
+* For `RefElemData` built from a `TensorProductWedge` (experimental), `rd.Fmask` is now a flat vector of node indices, consistent with other element types, instead of a tuple of per-face index vectors. For wedges built from `SBP` triangles and lines, `rd.Fmask` is ordered so that `rd.rf == rd.r[rd.Fmask]`. `rd.Vf` is now a sparse matrix ([#217](https://github.com/jlchan/StartUpDG.jl/pull/217)).
+* `SBP{T}` now stores its type parameter as a field `data::T`, mirroring `Polynomial{T}`. Both `SBP{T}()` and `SBP(T())` construct an `SBP{T}`, so existing code (e.g., `SBP{Hicken}()`) is unaffected ([#231](https://github.com/jlchan/StartUpDG.jl/pull/231)).
+* `inverse_trace_constant` for SBP types without tabulated constants now falls back to an eigenvalue computation ([#231](https://github.com/jlchan/StartUpDG.jl/pull/231)).
+* The minimum supported Julia version is now 1.10. This matches the Julia requirement of the supported RecursiveArrayTools.jl versions (v3.8 and later), so StartUpDG.jl could not be installed on earlier Julia versions anyway.
+
+#### Fixed
+
+* Fixed a singular mass matrix in the subtriangulation used to construct `Subtriangulation` volume quadratures for cut-cell meshes with `N = 1` ([#232](https://github.com/jlchan/StartUpDG.jl/issues/232)). The quadrature on each subtriangle is now exact for degree `2N` polynomials or higher.
+
+## Changes when updating to v1.4.1
+
+#### Fixed
+
+* Fixed an incorrect inverse mass matrix used in the projection operator for `Polynomial(TensorProductQuadrature(...))` approximations on quads and hexes. The 1D inverse mass matrix is now computed as `inv(M1D)` instead of `VDM_1D * VDM_1D'`.
+
 ## Changes when updating to v1.0.0
 
 Most of the major changes are tracked in this [PR](https://github.com/jlchan/StartUpDG.jl/pull/160). Some descriptions of other changes are listed below. 

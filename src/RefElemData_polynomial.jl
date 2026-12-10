@@ -342,8 +342,8 @@ function RefElemData(elem::Quad,
     VDM_1D = vandermonde(Line(), N, r1D)
     Vq1D = vandermonde(Line(), N, rq1D) / VDM_1D
     invVDM_1D = inv(VDM_1D)
-    invM_1D = VDM_1D * VDM_1D'
     M1D = Vq1D' * diagm(wq1D) * Vq1D
+    invM_1D = inv(M1D)
 
     # form kronecker products of multidimensional matrices to invert/multiply
     VDM = kron(VDM_1D, VDM_1D)
@@ -374,7 +374,10 @@ function RefElemData(elem::Quad,
     rp1D = LinRange(-1, 1, Nplot + 1)
     Vp1D = vandermonde(Line(), N, rp1D) / VDM_1D
     Vp = kron(Vp1D, Vp1D)
-    rp, sp = vec.(StartUpDG.NodesAndModes.meshgrid(rp1D, rp1D))
+    # `meshgrid` returns `(X, Y)` where `vec(Y)` varies fastest. The rows of `kron(Vp1D, Vp1D)`
+    # are ordered such that `r` varies fastest (consistent with `rd.rst` and `rd.rstq`), so we 
+    # assign `rp` from the second output of `meshgrid` to keep `rd.rstp` consistent with `rd.Vp`.
+    sp, rp = vec.(StartUpDG.NodesAndModes.meshgrid(rp1D, rp1D))
 
     return RefElemData(elem, approximation_type, N, fv, V1,
                        tuple(r, s), VDM, vec(Fmask),
@@ -402,8 +405,8 @@ function RefElemData(elem::Hex,
     VDM_1D = vandermonde(Line(), N, r1D)
     Vq1D = vandermonde(Line(), N, rq1D) / VDM_1D
     invVDM_1D = inv(VDM_1D)
-    invM_1D = VDM_1D * VDM_1D'
     M1D = Vq1D' * diagm(wq1D) * Vq1D
+    invM_1D = inv(M1D)
 
     # form kronecker products of multidimensional matrices to invert/multiply
     # use dense matrix "kron" if N is small.
@@ -494,6 +497,48 @@ function RefElemData(elem::Union{Tri, Tet, Pyr},
                      quad_rule_vol = stroud_quad_nodes(elem, 2 * N), kwargs...)
     @set rd.approximation_type = approx_type
     return rd
+end
+
+function RefElemData(elem::Tri, ::Polynomial{<:TensorProductCollapsedGauss}, N; Nplot = 10)
+    z, w = gauss_quad(0, 0, N)
+    n = length(z)
+
+    # Map the product grid to the triangle with the second coordinate varying fastest.
+    a, b = vec.(meshgrid(z, z))
+    rq, sq = NodesAndModes.abtors(elem, a, b)
+    jacobian = @. (1 - z) / 2
+    wq = kron(w, jacobian .* w)
+
+    # Create a standard RefElemData object with the computed quadrature rules.
+    rd = RefElemData(elem, Polynomial{MultidimensionalQuadrature}(), N;
+                     quad_rule_vol = (rq, sq, wq), quad_rule_face = (z, w), Nplot)
+
+    # Construct 1D operators
+    V1D = vandermonde(Line(), N, z)
+    D1D = grad_vandermonde(Line(), N, z) / V1D
+    W1D = sparse(Diagonal(w))
+    WD1D = sparse(Diagonal(w) * D1D)
+
+    # Use the chain rule and absorb its Jacobian into the weighted derivatives
+    Qr = kron(WD1D, W1D)
+    Qs = Diagonal((1 .+ a) ./ 2) * Qr +
+         kron(W1D, Diagonal(jacobian) * WD1D)
+
+    # Extrapolate along coordinate lines in StartUpDG's face order.
+    endpoints = vandermonde(Line(), N, [-1.0, 1.0]) / V1D
+    left = sparse(endpoints[1:1, :])
+    right = sparse(endpoints[2:2, :])
+    I1D = sparse(I, n, n)
+    # StartUpDG traverses face 3 in decreasing s.
+    R = [kron(I1D, left);
+         kron(right, I1D);
+         kron(left, I1D)[n:-1:1, :]]
+
+    V = vandermonde(elem, N, rq, sq)
+
+    # Replace the `data` field in Polynomial with the specialized operators.
+    return @set rd.approximation_type = Polynomial(TensorProductCollapsedGauss(Qr, Qs, R,
+                                                                               V))
 end
 
 function RefElemData(elem::Union{Wedge},
