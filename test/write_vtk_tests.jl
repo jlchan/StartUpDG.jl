@@ -88,12 +88,12 @@
         @test StartUpDG.vtk_order(Wedge(), 3) ≈ expected
     end
 
-    # For degrees >= 6, the interior nodes of the triangular faces form more than one row
+    # For degrees >= 4, the interior nodes of the triangular faces form more than one row
     # in each direction. VTK orders them along the edge from the first to the second vertex
     # (fastest) and then along the edge from the first to the third vertex, i.e., the bottom
     # face has the VTK parametric coordinates (i, j, 0) / order for j = 1, ..., order - 2 and
     # i = 1, ..., order - 1 - j. They follow the vertices and the nodes on the 9 edges.
-    @testset "VTK order of triangular face interior nodes of degree $order Wedge" for order in 6:8
+    @testset "VTK order of triangular face interior nodes of degree $order Wedge" for order in 4:8
         vertices = deg_one_order(Wedge())
         expected = reduce(hcat,
                           [vertices[:, 1] + i / order * (vertices[:, 2] - vertices[:, 1]) +
