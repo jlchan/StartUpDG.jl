@@ -143,8 +143,8 @@ function MeshData_to_vtk(md::MeshData, rd::RefElemData, data, dataname, filename
     end
 
     # `vtk_order(Hex(), N)` orders the nodes as in VTK versions before 9.1, which VTK only
-    # converts when reading files with a file version below 2.1. Thus, we set the file
-    # version explicitly instead of relying on the default of WriteVTK.jl.
+    # converts when reading files with a file version below 2.1. Thus, we write files with
+    # file version 1.0.
     vtkfile = vtk_grid(filename, coords..., cells; vtkversion = "1.0")
 
     if write_data

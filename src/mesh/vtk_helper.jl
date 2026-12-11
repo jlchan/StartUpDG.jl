@@ -427,8 +427,8 @@ order defined by vtk.
 The nodes on the vertical edges are ordered as in VTK versions before 9.1, i.e., the edge
 between the 4th and 8th vertex comes before the edge between the 3rd and 7th vertex.
 VTK 9.1 swapped these two edges, but converts the old ordering when reading XML files with
-a file version below 2.1. Thus, the nodes are correct in files written with the default
-file version 1.0 of WriteVTK.jl (as in `MeshData_to_vtk`), but the nodes on these two
+a file version below 2.1. Thus, the nodes are correct in files written with
+`vtk_grid(...; vtkversion = "1.0")` (as in `MeshData_to_vtk`), but the nodes on these two
 edges need to be swapped for files written with `vtk_grid(...; vtkversion = :latest)` or
 for cells constructed directly in VTK 9.1 or later.
 """
