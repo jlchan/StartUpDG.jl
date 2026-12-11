@@ -8,6 +8,11 @@ StartUpDG.jl follows the interpretation of [semantic versioning (semver)](https:
 
 * `RefElemData(Tri(), Polynomial(TensorProductCollapsedGauss()), N)` constructs a polynomial approximation on the reference triangle with tensor-product Legendre-Gauss quadrature in collapsed coordinates, following the operator construction proposed by [Montoya and Zingg (2024)](https://doi.org/10.1137/23M1573963). For this approximation, `hybridized_SBP_operators(rd)` returns sparse hybridized derivative matrices ([#235](https://github.com/jlchan/StartUpDG.jl/pull/235)), allowing for the number of two-point flux evaluations to be reduced for entropy-stable schemes on triangles.
 
+#### Fixed
+
+* Fixed the ordering of the plotting nodes of `Quad` elements with `Polynomial` approximations (including `Polynomial{Gauss}`): `rd.Vp` and `rd.rstp` were inconsistent, such that data and coordinates interpolated with `rd.Vp` were transposed relative to `rd.rstp`. This resulted in clockwise (inverted) `Quad` cells when exporting to VTK ([#236](https://github.com/jlchan/StartUpDG.jl/pull/236)).
+* Fixed the VTK node ordering of `Hex` and `Wedge` elements (`vtk_order`, `export_to_vtk`, `MeshData_to_vtk`). The VTK cells were inverted (negative volume), and for `Wedge` elements of degree 6 and higher, the interior nodes of the triangular and quadrilateral faces were ordered incorrectly. Files written by earlier versions should be regenerated. Note that ParaView renders higher-order cells with a low "Nonlinear Subdivision Level" (default: 1) using triangles whose diagonals depend on the node ordering, such that the data may look different on opposite faces (e.g., zigzag patterns). This is a rendering artifact, which vanishes for higher subdivision levels (e.g., 4).
+
 ## Changes when updating to v1.5.1
 
 #### Fixed
