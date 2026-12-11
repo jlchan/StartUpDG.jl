@@ -122,7 +122,7 @@ function MeshData_to_vtk(md::MeshData, rd::RefElemData, data, dataname, filename
                          write_data = false, equi_dist_nodes = true)
 
     # Compute the permutation between the StartUpDG order of points and vtk
-    perm = SUD_to_vtk_order(rd)
+    perm = SUD_to_vtk_order(rd; equi_dist_nodes)
     # The number of points per element
     num_lagrange_points = length(perm)
     vtk_cell_type = type_to_vtk(rd.element_type)
@@ -142,7 +142,10 @@ function MeshData_to_vtk(md::MeshData, rd::RefElemData, data, dataname, filename
         end
     end
 
-    vtkfile = vtk_grid(filename, coords..., cells)
+    # `vtk_order(Hex(), N)` orders the nodes as in VTK versions before 9.1, which VTK only
+    # converts when reading files with a file version below 2.1. Thus, we set the file
+    # version explicitly instead of relying on the default of WriteVTK.jl.
+    vtkfile = vtk_grid(filename, coords..., cells; vtkversion = "1.0")
 
     if write_data
         for (i, data_i) in enumerate(data)
