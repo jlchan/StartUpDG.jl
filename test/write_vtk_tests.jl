@@ -133,6 +133,36 @@
         end
     end
 
+    # The points written for these wedges are not the nodes of a VTK Lagrange wedge, see
+    # https://github.com/jlchan/StartUpDG.jl/issues/239
+    @testset "Unsupported TensorProductWedge VTK output" begin
+        filename = "TensorProductWedge_unsupported"
+        check = filename * ".vtu"
+
+        # SBP triangle: only supported with interpolation to equispaced nodes
+        tri = RefElemData(Tri(), SBP(), 2)
+        rd = RefElemData(Wedge(), TensorProductWedge(tri, RefElemData(Line(), 2)))
+        md = MeshData(uniform_mesh(Wedge(), 1)..., rd)
+        @test_throws ArgumentError export_to_vtk(rd, md, [md.x], filename;
+                                                 equi_dist_nodes = false)
+        @test !isfile(check)
+        vtu_name = export_to_vtk(rd, md, [md.x], filename)
+        @test vtu_name[1] == check
+        rm(check) # remove created file after test is done
+
+        # line from SummationByPartsOperators.jl: not supported
+        D = derivative_operator(MattssonNordström2004(), derivative_order = 1,
+                                accuracy_order = 2, xmin = -1.0, xmax = 1.0, N = 8)
+        tri = RefElemData(Tri(), 2)
+        rd = RefElemData(Wedge(), TensorProductWedge(tri, RefElemData(Line(), D)))
+        md = MeshData(uniform_mesh(Wedge(), 1)..., rd)
+        for equi_dist_nodes in (true, false)
+            @test_throws ArgumentError export_to_vtk(rd, md, [md.x], filename;
+                                                     equi_dist_nodes)
+        end
+        @test !isfile(check)
+    end
+
     # VTK versions before 9.1 order the edge between the 4th and 8th vertex before the edge
     # between the 3rd and 7th vertex. VTK converts this ordering when reading files with a
     # file version below 2.1, such as the files written by `MeshData_to_vtk`.
