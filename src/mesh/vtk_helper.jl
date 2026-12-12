@@ -179,11 +179,12 @@ function hex_vtk_order(corner_verts, order, dim, skip = false)
     # When reading XML files with a file version below 2.1, VTK converts the old ordering
     # to the new one, see
     # https://gitlab.kitware.com/vtk/vtk/-/merge_requests/6678
-    # WriteVTK.jl writes the file version 1.0 by default, such that the files written by
-    # `MeshData_to_vtk` and by Trixi2Vtk.jl (which uses `vtk_order`) are read correctly
-    # by old and new VTK versions. Writing files with `vtk_grid(...; vtkversion = :latest)`
-    # (file version 2.2) disables the conversion and requires swapping these two edges, see
+    # `MeshData_to_vtk` sets the file version 1.0 explicitly, and Trixi2Vtk.jl (which uses
+    # `vtk_order`) relies on the default file version 1.0 of WriteVTK.jl, such that these
+    # files are read correctly by old and new VTK versions, see
     # https://juliavtk.github.io/WriteVTK.jl/stable/grids/syntax/#Setting-the-VTK-file-version
+    # For files with a file version of 2.1 or later, these two edges need to be swapped, see
+    # the docstring of `vtk_order(::Hex, order)`.
     num_nodes_on_edge = order - 1
     edges = SVector(
                     # VTK ordering. See hexagon schematic above.
