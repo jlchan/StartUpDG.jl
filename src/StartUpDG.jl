@@ -19,7 +19,7 @@ using RecipesBase: RecipesBase
 @reexport using RecursiveArrayTools: NamedArrayPartition
 using StaticArrays: SVector, SMatrix
 using Setfield: setproperties, @set # for "modifying" structs (setproperties)
-using SparseArrays: sparse, droptol!, blockdiag, nnz
+using SparseArrays: sparse, spzeros, droptol!, blockdiag, nnz
 using Triangulate: Triangulate, TriangulateIO, triangulate
 @reexport using WriteVTK
 
@@ -30,13 +30,14 @@ include("RefElemData.jl")
 include("RefElemData_polynomial.jl")
 export RefElemData, Polynomial
 export MultidimensionalQuadrature, TensorProductQuadrature
-export TensorProductGaussCollocation, Gauss
+export TensorProductGaussCollocation, Gauss, TensorProductCollapsedGauss
 
 include("RefElemData_TensorProductWedge.jl")
 export TensorProductWedge
 
 include("RefElemData_SBP.jl")
 export SBP, DefaultSBPType, TensorProductLobatto, Hicken, Kubatko # types for SBP node dispatch
+export SummationByPartsDiagE # SBP nodes from SummationByParts.jl (requires `using SummationByParts`)
 export LobattoFaceNodes, LegendreFaceNodes # type parameters for SBP{Kubatko{...}}
 export hybridized_SBP_operators
 
@@ -103,7 +104,7 @@ export BoundaryTagPlotter
 include("mesh/triangulate_example_meshes.jl")
 export triangulate_domain
 export Scramjet, SquareDomain, RectangularDomain, RectangularDomainWithHole
-export CircularDomain, PartialCircularDomain
+export CircularDomain, PartialCircularDomain, TriangularWedge
 
 # simple explicit time-stepping included for conveniencea
 include("explicit_timestep_utils.jl")
