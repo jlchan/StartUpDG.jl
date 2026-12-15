@@ -121,8 +121,25 @@ Translate the given mesh into a vtk-file.
 function MeshData_to_vtk(md::MeshData, rd::RefElemData, data, dataname, filename,
                          write_data = false, equi_dist_nodes = true)
 
+    # The points written for these wedges are not the nodes of a VTK Lagrange wedge, see
+    # https://github.com/jlchan/StartUpDG.jl/issues/239
+    if rd.approximation_type isa TensorProductWedge
+        (; tri, line) = rd.approximation_type
+        # This excludes lines from SummationByPartsOperators.jl, whose approximation type is
+        # a derivative operator
+        if !(line.approximation_type isa Union{Polynomial, SBP})
+            throw(ArgumentError("VTK output of a `TensorProductWedge` is only supported " *
+                                "for `Polynomial` and `SBP` lines, not for lines from " *
+                                "SummationByPartsOperators.jl."))
+        end
+        if tri.approximation_type isa SBP && !equi_dist_nodes
+            throw(ArgumentError("VTK output of a `TensorProductWedge` with an `SBP` " *
+                                "triangle requires `equi_dist_nodes = true`."))
+        end
+    end
+
     # Compute the permutation between the StartUpDG order of points and vtk
-    perm = SUD_to_vtk_order(rd)
+    perm = SUD_to_vtk_order(rd; equi_dist_nodes)
     # The number of points per element
     num_lagrange_points = length(perm)
     vtk_cell_type = type_to_vtk(rd.element_type)
@@ -136,13 +153,16 @@ function MeshData_to_vtk(md::MeshData, rd::RefElemData, data, dataname, filename
         data = [rd.Vp * data_i for data_i in data]
     else # don't interpolate
         if (rd.approximation_type isa SBP) && (rd.element_type isa AbstractSimplexElement)
-            error("Support for non-interpolated SBP approximations is not supported on simplices.")
+            throw(ArgumentError("Support for non-interpolated SBP approximations is not supported on simplices."))
         else # if polynomial
             coords = vec.(md.xyz)
         end
     end
 
-    vtkfile = vtk_grid(filename, coords..., cells)
+    # `vtk_order(Hex(), N)` orders the nodes as in VTK versions before 9.1, which VTK only
+    # converts when reading files with a file version below 2.1. Thus, we write files with
+    # file version 1.0.
+    vtkfile = vtk_grid(filename, coords..., cells; vtkversion = "1.0")
 
     if write_data
         for (i, data_i) in enumerate(data)

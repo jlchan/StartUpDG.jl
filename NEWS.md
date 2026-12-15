@@ -4,16 +4,23 @@ StartUpDG.jl follows the interpretation of [semantic versioning (semver)](https:
 
 ## Unreleased
 
-#### Added
+#### Fixed
 
-* `RefElemData(Tri(), Polynomial(TensorProductCollapsedGauss()), N)` constructs a polynomial approximation on the reference triangle with tensor-product Legendre-Gauss quadrature in collapsed coordinates, following the operator construction proposed by [Montoya and Zingg (2024)](https://doi.org/10.1137/23M1573963). For this approximation, `hybridized_SBP_operators(rd)` returns sparse hybridized derivative matrices ([#235](https://github.com/jlchan/StartUpDG.jl/pull/235)), allowing for the number of two-point flux evaluations to be reduced for entropy-stable schemes on triangles.
+* Fixed the VTK node ordering of `Hex` and `Wedge` elements (`vtk_order`, `export_to_vtk`, `MeshData_to_vtk`). The VTK cells were inverted (negative volume), and for `Wedge` elements, the interior nodes of the quadrilateral faces were ordered incorrectly for degree 3 and higher, and the interior nodes of the triangular faces and of the cell for degree 6 and higher. Files written by earlier versions should be regenerated. Note that ParaView renders higher-order cells with a low "Nonlinear Subdivision Level" (default: 1) using triangles whose diagonals depend on the node ordering, such that the data may look different on opposite faces (e.g., zigzag patterns). This is a rendering artifact, which vanishes for higher subdivision levels (e.g., 4).
+* `export_to_vtk` and `MeshData_to_vtk` with `equi_dist_nodes = false` now write valid VTK files when `rd.N != rd.Nplot`, e.g., for the default `Nplot = 10`. Previously, the VTK cells were built for the plotting nodes of degree `rd.Nplot` and referenced points that were not written ([#238](https://github.com/jlchan/StartUpDG.jl/pull/238)).
+* `export_to_vtk` and `MeshData_to_vtk` now throw an `ArgumentError` for a `TensorProductWedge` with an `SBP` triangle and `equi_dist_nodes = false`, and for a `TensorProductWedge` with a line from SummationByPartsOperators.jl. Previously, they silently wrote invalid VTK files. These cases are not supported, see [#239](https://github.com/jlchan/StartUpDG.jl/issues/239). The existing error for `SBP` approximations on simplices with `equi_dist_nodes = false` is now also an `ArgumentError` ([#238](https://github.com/jlchan/StartUpDG.jl/pull/238)).
+
+## Changes when updating to v1.6.1
 
 #### Fixed
 
 * Fixed the ordering of the plotting nodes of `Quad` elements with `Polynomial` approximations (including `Polynomial{Gauss}`): `rd.Vp` and `rd.rstp` were inconsistent, such that data and coordinates interpolated with `rd.Vp` were transposed relative to `rd.rstp`. This resulted in clockwise (inverted) `Quad` cells when exporting to VTK ([#236](https://github.com/jlchan/StartUpDG.jl/pull/236)).
-* Fixed the VTK node ordering of `Hex` and `Wedge` elements (`vtk_order`, `export_to_vtk`, `MeshData_to_vtk`). The VTK cells were inverted (negative volume), and for `Wedge` elements of degree 6 and higher, the interior nodes of the triangular and quadrilateral faces were ordered incorrectly. Files written by earlier versions should be regenerated. Note that ParaView renders higher-order cells with a low "Nonlinear Subdivision Level" (default: 1) using triangles whose diagonals depend on the node ordering, such that the data may look different on opposite faces (e.g., zigzag patterns). This is a rendering artifact, which vanishes for higher subdivision levels (e.g., 4).
 
-## Changes when updating to v1.5.1
+## Changes when updating to v1.6.0
+
+#### Added
+
+* `RefElemData(Tri(), Polynomial(TensorProductCollapsedGauss()), N)` constructs a polynomial approximation on the reference triangle with tensor-product Legendre-Gauss quadrature in collapsed coordinates, following the operator construction proposed by [Montoya and Zingg (2024)](https://doi.org/10.1137/23M1573963). For this approximation, `hybridized_SBP_operators(rd)` returns sparse hybridized derivative matrices ([#235](https://github.com/jlchan/StartUpDG.jl/pull/235)), allowing for the number of two-point flux evaluations to be reduced for entropy-stable schemes on triangles.
 
 #### Fixed
 

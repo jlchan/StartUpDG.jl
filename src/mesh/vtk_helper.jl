@@ -179,11 +179,12 @@ function hex_vtk_order(corner_verts, order, dim, skip = false)
     # When reading XML files with a file version below 2.1, VTK converts the old ordering
     # to the new one, see
     # https://gitlab.kitware.com/vtk/vtk/-/merge_requests/6678
-    # WriteVTK.jl writes the file version 1.0 by default, such that the files written by
-    # `MeshData_to_vtk` and by Trixi2Vtk.jl (which uses `vtk_order`) are read correctly
-    # by old and new VTK versions. Writing files with `vtk_grid(...; vtkversion = :latest)`
-    # (file version 2.2) disables the conversion and requires swapping these two edges, see
+    # `MeshData_to_vtk` sets the file version 1.0 explicitly, and Trixi2Vtk.jl (which uses
+    # `vtk_order`) relies on the default file version 1.0 of WriteVTK.jl, such that these
+    # files are read correctly by old and new VTK versions, see
     # https://juliavtk.github.io/WriteVTK.jl/stable/grids/syntax/#Setting-the-VTK-file-version
+    # For files with a file version of 2.1 or later, these two edges need to be swapped, see
+    # the docstring of `vtk_order(::Hex, order)`.
     num_nodes_on_edge = order - 1
     edges = SVector(
                     # VTK ordering. See hexagon schematic above.
@@ -457,6 +458,14 @@ end
 Construct all node-points of a VTK_LAGRANGE_HEXAHEDRON of order `order`. The
 corner-nodes are given by the reference hexahedron used by StartUpDG in the
 order defined by vtk.
+
+The nodes on the vertical edges are ordered as in VTK versions before 9.1, i.e., the edge
+between the 4th and 8th vertex comes before the edge between the 3rd and 7th vertex.
+VTK 9.1 swapped these two edges, but converts the old ordering when reading XML files with
+a file version below 2.1. Thus, the nodes are correct in files written with
+`vtk_grid(...; vtkversion = "1.0")` (as in `MeshData_to_vtk`), but the nodes on these two
+edges need to be swapped for files written with `vtk_grid(...; vtkversion = :latest)` or
+for cells constructed directly in VTK 9.1 or later.
 """
 function vtk_order(::Hex, order)
     hex_sud_vertices = permutedims(hcat(nodes(Hex(), 1)...))
@@ -509,19 +518,22 @@ function vtk_order(::Tet, order)
 end
 
 """
-    SUD_to_vtk_order(rd::RefElemData, dim)
+    SUD_to_vtk_order(rd::RefElemData; equi_dist_nodes = true)
 
-Compute the permutation of the nodes between StartUpDG and VTK
+Compute the permutation of the nodes between StartUpDG and VTK. If `equi_dist_nodes = true`,
+this is the permutation of the plotting nodes `rd.rstp` of degree `rd.Nplot`. Otherwise, it
+is the permutation of the nodes `rd.rst` of degree `rd.N`.
 """
-function SUD_to_vtk_order(rd::RefElemData{DIM}) where {DIM}
+function SUD_to_vtk_order(rd::RefElemData{DIM}; equi_dist_nodes = true) where {DIM}
+    N = equi_dist_nodes ? rd.Nplot : rd.N
 
     # For tensor-product elements in which the polynomial degree is a tuple, we currently
     # only support elements with the same polynomial degree in all directions.
-    if length(rd.Nplot) > 1
-        @assert length(Set(rd.Nplot))==1 "`order` must have equal elements."
-        order = first(rd.Nplot)
+    if length(N) > 1
+        @assert length(Set(N))==1 "`order` must have equal elements."
+        order = first(N)
     else
-        order = rd.Nplot
+        order = N
     end
 
     #nodes in vtk order
@@ -529,7 +541,12 @@ function SUD_to_vtk_order(rd::RefElemData{DIM}) where {DIM}
     vtk_formatted = ntuple(i -> vtk_nodes[i, :], DIM)
 
     #nodes in StartUpDG order
-    equi_dist_vertices = rd.rstp
+    if equi_dist_nodes
+        equi_dist_vertices = rd.rstp
+    else
+        # The nodes `rd.rst` are ordered like the equispaced nodes of the same degree.
+        equi_dist_vertices = equi_nodes(rd.element_type, order)
+    end
 
     #permutation
     return match_coordinate_vectors(vtk_formatted, equi_dist_vertices, tol = 100 * eps())
