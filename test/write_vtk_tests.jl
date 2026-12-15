@@ -133,6 +133,15 @@
         end
     end
 
+    @testset "Unsupported non-interpolated SBP VTK output on simplices" begin
+        filename = "SBP_Tri_unsupported"
+        rd = RefElemData(Tri(), SBP(), 2)
+        md = MeshData(uniform_mesh(Tri(), 1)..., rd)
+        @test_throws ArgumentError export_to_vtk(rd, md, [md.x], filename;
+                                                 equi_dist_nodes = false)
+        @test !isfile(filename * ".vtu")
+    end
+
     # The points written for these wedges are not the nodes of a VTK Lagrange wedge, see
     # https://github.com/jlchan/StartUpDG.jl/issues/239
     @testset "Unsupported TensorProductWedge VTK output" begin

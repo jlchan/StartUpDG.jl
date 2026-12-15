@@ -125,10 +125,12 @@ function MeshData_to_vtk(md::MeshData, rd::RefElemData, data, dataname, filename
     # https://github.com/jlchan/StartUpDG.jl/issues/239
     if rd.approximation_type isa TensorProductWedge
         (; tri, line) = rd.approximation_type
-        # `RefElemData` built from SummationByPartsOperators.jl has no Vandermonde matrix
-        if isnothing(line.VDM)
-            throw(ArgumentError("VTK output is not supported for a `TensorProductWedge` " *
-                                "with a line from SummationByPartsOperators.jl."))
+        # This excludes lines from SummationByPartsOperators.jl, whose approximation type is
+        # a derivative operator
+        if !(line.approximation_type isa Union{Polynomial, SBP})
+            throw(ArgumentError("VTK output of a `TensorProductWedge` is only supported " *
+                                "for `Polynomial` and `SBP` lines, not for lines from " *
+                                "SummationByPartsOperators.jl."))
         end
         if tri.approximation_type isa SBP && !equi_dist_nodes
             throw(ArgumentError("VTK output of a `TensorProductWedge` with an `SBP` " *
@@ -151,7 +153,7 @@ function MeshData_to_vtk(md::MeshData, rd::RefElemData, data, dataname, filename
         data = [rd.Vp * data_i for data_i in data]
     else # don't interpolate
         if (rd.approximation_type isa SBP) && (rd.element_type isa AbstractSimplexElement)
-            error("Support for non-interpolated SBP approximations is not supported on simplices.")
+            throw(ArgumentError("Support for non-interpolated SBP approximations is not supported on simplices."))
         else # if polynomial
             coords = vec.(md.xyz)
         end
